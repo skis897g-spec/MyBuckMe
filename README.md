@@ -1,8 +1,8 @@
 # MyBuckMe
 
-Raises the BuckMe limit and tries to raise the pocket cash limit in GTA VI. Made for VISE, including LARP forks that use it (forks not yet confirmed). Experimental ASI plugin, version 0.2.0.
+Raises the BuckMe limit and tries to raise the pocket cash limit in GTA VI. Made for VISE, including LARP forks that use it. Experimental ASI plugin, version 0.2.0.
 
-**Game version 1.0.2.1 only. Offline story mode.** The plugin refuses to load on other builds.
+**Game version 1.0.2.1 only. Offline story mode.**
 
 ## What it does
 
@@ -12,9 +12,9 @@ Raises the BuckMe limit and tries to raise the pocket cash limit in GTA VI. Made
 ## Status
 
 - Working with both charecters: ATM deposits past $999,999,999, and spending.
-- Not confirmed: pocket cash above $20,000.
+- Confirmed: pocket cash above $20,000.
 - Known issue: ATM withdrawal stops working once the balance is past $999,999,999.
-- Working in Chapters 4 and 5.
+- Working in all Chapters. 
 
 ## Install
 
