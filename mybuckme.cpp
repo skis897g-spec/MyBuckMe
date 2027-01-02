@@ -37,6 +37,32 @@ void VISE_CALL onTick(void*, double) {
         uint32_t id = 0;
         if (!read(row, id) || id != kCash) continue;
         if (!read(row + 0x48, limits) || (limits & 7) || !read(row + 0x50, size) || size != 24) return;
+        // Verify the bank entry before touching either cap on either image.
+        uintptr_t bankEntry = 0;
+        for (int j = 0; j < size; ++j) {
+            uintptr_t e = limits + j * 16;
+            uint32_t slot = 0;
+            if (!read(e + 8, slot)) return;
+            if (slot != kSlot) continue;
+            if (bankEntry) {
+                say("MyBuckMe: duplicate bank slot. Limits unchanged.");
+                done = true;
+                return;
+            }
+            bankEntry = e;
+        }
+        if (!bankEntry) return;
+        int64_t bankCap = 0;
+        if (!read(bankEntry, bankCap)) return;
+        if (bankCap != kVanilla && bankCap != kNew) {
+            done = true;
+            say("MyBuckMe: unexpected bank cap. Limits unchanged.");
+            return;
+        }
+        MEMORY_BASIC_INFORMATION page{};
+        if (!VirtualQuery((void*)limits, &page, sizeof page) ||
+            page.State != MEM_COMMIT || page.Protect != PAGE_READWRITE ||
+            (uintptr_t)page.BaseAddress + page.RegionSize - limits < size * 16u) return;
         done = true;
         uintptr_t pocket[24];
         int pockets = 0;
@@ -49,9 +75,9 @@ void VISE_CALL onTick(void*, double) {
             char line[96];
             snprintf(line, sizeof line, "MyBuckMe: entry %d slot %08X cap %lld", j, slot, (long long)cap);
             say(line);
-            if (slot == kSlot && cap == kVanilla)
+            if (e == bankEntry && slot == kSlot && cap == kVanilla)
                 bank = InterlockedCompareExchange64((volatile LONG64*)e, kNew, kVanilla) == kVanilla;
-            else if (cap == kPocketVanilla)
+            else if (slot != kSlot && cap == kPocketVanilla)
                 pocket[pockets++] = e;
         }
         say(bank ? "MyBuckMe: BuckMe limit raised." : "MyBuckMe: BuckMe limit NOT changed.");
@@ -74,10 +100,13 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* h, vise_plugin_info_v1* info) {
         h->size < offsetof(vise_host_api_v1, target_image) + sizeof(h->target_image)) return VISE_ERR_ABI_MISMATCH;
     vise_target_image_info_v1 img{};
     img.size = sizeof img;
-    if (h->target_image(h->ctx, &img) != VISE_OK || img.image_size != 0x0B06D000 ||
+    if (h->target_image(h->ctx, &img) != VISE_OK || !img.base_address ||
+        (img.image_size != 0x0B06D000 && img.image_size != 0x0B073000) ||
         img.coff_timestamp != 0x6AF783D4) return VISE_ERR_NOT_SUPPORTED;
     host = h;
     image = img.base_address;
+    if (img.image_size == 0x0B073000)
+        say("MyBuckMe: VODKA Continued 1.0.2.1 alternate image detected.");
     done = false;
     auto r = h->register_tick(h->ctx, onTick, nullptr, &tick);
     if (r != VISE_OK) return r;
